@@ -31,3 +31,4 @@ Guide complet, site et données compris : [docs/installation.md](docs/installati
 - [docs/cybersecurite.md](docs/cybersecurite.md) : volet cybersécurité (GPS/EXIF, purge métadonnées et détection de robot)
 - [docs/asi.md](docs/asi.md) : volet ASI (stockage/durées, gains 304, miniatures, purge, sauvegarde, rotation logs et cron)
 - [docs/mission5.md](docs/mission5.md) : lecture OCR Tesseract, table verifications, reference.csv et doublons perceptuels
+- [docs/mission6.md](docs/mission6.md) : lancement unifié, tolérance aux pannes, idempotence quotidienne et rapport
