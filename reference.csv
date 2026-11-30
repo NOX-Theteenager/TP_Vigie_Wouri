@@ -1,0 +1,2 @@
+annonce_id,prix_saisi,prix_reel,prix_ocr,anomalie_reelle,anomalie_predite,commentaire
+A0001,25000,25000,25000,0,0,Releve manuel initial - a completer sur >= 30 annonces
