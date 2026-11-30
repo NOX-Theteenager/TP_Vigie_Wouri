@@ -36,6 +36,7 @@ class _Acces:
         self.source = source
         self.limiteur = limiteur
         self.robots: Robots | None = None
+        self.robots_illisible = False
         self.verrou_robots = asyncio.Lock()
 
 
@@ -128,13 +129,17 @@ class Collecteur:
         async with acces.verrou_robots:  # une seule lecture, même en parallèle
             if acces.robots is not None:
                 return
+            if acces.robots_illisible:
+                raise EchecDefinitif(f"robots.txt illisible, {url} non demandée")
             adresse = url.copy_with(raw_path=b"/robots.txt", fragment=None)
             try:
                 async with self._avec_essais(acces, "GET", adresse, {}) as reponse:
                     await reponse.aread()
                     acces.robots = Robots.depuis_reponse(reponse.status_code, reponse.text)
             except (httpx2.TransportError, EchecDefinitif) as erreur:
-                # Sans règles, on ne collecte pas. Nouvel essai à la prochaine demande.
+                # Sans règles, on ne collecte pas. L'échec vaut pour toute l'exécution :
+                # inutile de refaire cinq essais pour chaque adresse.
+                acces.robots_illisible = True
                 raise EchecDefinitif(f"robots.txt illisible : {adresse}") from erreur
             acces.limiteur.delai = acces.robots.delai
             acces.limiteur.espacer()

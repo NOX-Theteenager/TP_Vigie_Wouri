@@ -116,6 +116,18 @@ def test_robots_inaccessible_aucune_collecte():
     assert set(banc.chemins) == {"/robots.txt"}
 
 
+def test_robots_inaccessible_pas_relu_pour_chaque_adresse():
+    banc = Banc(statut_robots=503, essais=2)
+
+    async def scenario():
+        async with banc.vigie as v:
+            for chemin in ("/a", "/b", "/c"):
+                with pytest.raises(EchecDefinitif):
+                    await v.requete("GET", SITE + chemin)
+    asyncio.run(scenario())
+    assert banc.chemins == ["/robots.txt", "/robots.txt"]
+
+
 def test_crawl_delay_applique():
     banc = Banc()
     banc.lancer(SITE + "/a", SITE + "/b")
