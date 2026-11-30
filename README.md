@@ -13,5 +13,10 @@ TP de groupe, KEYCE M1, 2026-2027.
 ## Utilisation
 
     python -m pytest                      # tests, sans le site
+    python -m vigie.sonde /annonces/      # une requête passant par le module de collecte
 
 
+
+## Documentation
+
+- [docs/mission1.md](docs/mission1.md) : module de collecte responsable
