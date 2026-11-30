@@ -10,6 +10,8 @@ TP de groupe, KEYCE M1, 2026-2027.
     .venv/bin/pip install -r requirements.txt
     cp .env.example .env      # puis compléter
 
+Guide complet, site et données compris : [docs/installation.md](docs/installation.md)
+
 ## Utilisation
 
     python -m pytest                      # tests, sans le site
