@@ -28,3 +28,4 @@ Guide complet, site et données compris : [docs/installation.md](docs/installati
 - [docs/mission2.md](docs/mission2.md) : collecte des annonces avec Scrapy
 - [docs/mission3.md](docs/mission3.md) : rendu dynamique et captures
 - [docs/mission4.md](docs/mission4.md) : téléchargement asynchrone d'images, empreintes/EXIF et Wikimedia Commons
+- [docs/cybersecurite.md](docs/cybersecurite.md) : volet cybersécurité (GPS/EXIF, purge métadonnées et détection de robot)
