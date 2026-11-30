@@ -111,6 +111,39 @@ CREATE TABLE IF NOT EXISTS statistiques (
     genere_le     TEXT    NOT NULL,   -- date donnée par l'API
     PRIMARY KEY (annonce, jour)
 );
+
+-- Mission 4. Métadonnées, empreintes et EXIF des images téléchargées.
+CREATE TABLE IF NOT EXISTS images_telechargees (
+    url               TEXT    PRIMARY KEY,
+    fichier_local     TEXT,
+    etag              TEXT,
+    type_mime         TEXT,
+    octets            INTEGER NOT NULL DEFAULT 0,
+    largeur           INTEGER,
+    hauteur           INTEGER,
+    sha256            TEXT,
+    phash             TEXT,
+    exif_appareil     TEXT,
+    exif_date         TEXT,
+    exif_gps          TEXT,
+    statut_validation TEXT    NOT NULL,   -- ok, rejete_type, rejete_taille, erreur_image, non_modifie
+    date_telechargement TEXT  NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS commons_images (
+    titre_fichier  TEXT NOT NULL,
+    ville          TEXT NOT NULL,
+    url_miniature  TEXT NOT NULL,
+    largeur        INTEGER,
+    hauteur        INTEGER,
+    sha1           TEXT,
+    licence        TEXT NOT NULL,
+    auteur         TEXT NOT NULL,
+    mention_credit TEXT NOT NULL,
+    url_description TEXT NOT NULL,
+    date_collecte  TEXT NOT NULL,
+    PRIMARY KEY (titre_fichier, ville)
+);
 """
 
 
@@ -195,3 +228,11 @@ def noter_capture(connexion, annonce, chemin, sha256, date, url, navigateur) -> 
 
 def noter_statistique(connexion, jour: str, genere_le: str, ligne: dict) -> None:
     inserer(connexion, "statistiques", {**ligne, "jour": jour, "genere_le": genere_le})
+
+
+def noter_image_telechargee(connexion, donnees: dict) -> None:
+    inserer(connexion, "images_telechargees", donnees)
+
+
+def noter_commons_image(connexion, donnees: dict) -> None:
+    inserer(connexion, "commons_images", donnees)
