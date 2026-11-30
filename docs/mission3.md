@@ -1,6 +1,6 @@
 # Mission 3 : rendu dynamique et captures d'écran
 
-    playwright install chromium          # une seule fois
+    playwright install --only-shell chromium   # une seule fois
     python -m vigie.captures             # toutes les annonces du dernier jour collecté
     python -m vigie.captures A0001 A0003 # seulement celles-ci
     python -m vigie.espace               # statistiques de l'espace partenaire
