@@ -24,6 +24,10 @@ class Limiteur:
         """Retarde TOUTES les requêtes suivantes vers la source."""
         self._suspendu_jusqua = max(self._suspendu_jusqua, self._horloge() + secondes)
 
+    def espacer(self) -> None:
+        """Applique le délai dès maintenant : la lecture du robots.txt compte."""
+        self._prochaine = max(self._prochaine, self._horloge() + self.delai)
+
     @asynccontextmanager
     async def place(self):
         """Occupe une place pendant toute la requête, corps compris."""
