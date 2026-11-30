@@ -1,0 +1,30 @@
+# Secrets
+.env
+*.env
+!.env.example
+
+# Site fourni par l'enseignant (non versionné, jamais lu par la Vigie)
+/serveur.py
+/donnees.py
+/generation_images.py
+/LISEZMOI.md
+/static/
+/journal/
+/Sujet_TP_Vigie_Wouri.pdf
+
+# Données produites : images, captures, journaux
+/images/
+/captures/
+/logs/
+*.log
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.scrapy/
+.venv*/
+
+# Base de travail (la base livrée est remise à part)
+*.sqlite3
+*.sqlite3-*

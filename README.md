@@ -1,0 +1,17 @@
+# Vigie Wouri Marketplace
+
+Plateforme de surveillance de la place de marché Wouri : collecte des annonces
+et des images, captures des pages, lecture du prix affiché, rapport.
+TP de groupe, KEYCE M1, 2026-2027.
+
+## Installation
+
+    python3 -m venv .venv
+    .venv/bin/pip install -r requirements.txt
+    cp .env.example .env      # puis compléter
+
+## Utilisation
+
+    python -m pytest                      # tests, sans le site
+
+
