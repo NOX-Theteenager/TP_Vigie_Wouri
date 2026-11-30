@@ -19,6 +19,9 @@ Guide complet, site et données compris : [docs/installation.md](docs/installati
     scrapy crawl annonces                 # mission 2 : annonces, photos, partenaires
     python -m vigie.captures              # mission 3 : captures des fiches
     python -m vigie.espace                # mission 3 : statistiques partenaire
+    python -m vigie.vision                # section 6 : lecture par un modèle local
+    python -m vigie.pieges                # section 6 : textes destinés au modèle
+    python -m vigie.comparaison           # section 6 : tableau modèle / OCR
 
 
 
@@ -27,3 +30,4 @@ Guide complet, site et données compris : [docs/installation.md](docs/installati
 - [docs/mission1.md](docs/mission1.md) : module de collecte responsable
 - [docs/mission2.md](docs/mission2.md) : collecte des annonces avec Scrapy
 - [docs/mission3.md](docs/mission3.md) : rendu dynamique et captures
+- [docs/section6.md](docs/section6.md) : modèle de vision local (facultatif)

@@ -111,6 +111,43 @@ CREATE TABLE IF NOT EXISTS statistiques (
     genere_le     TEXT    NOT NULL,   -- date donnée par l'API
     PRIMARY KEY (annonce, jour)
 );
+
+-- Section 6. Une analyse par capture et par version du modèle. Aucune colonne de statut :
+-- le modèle décrit, il ne décide pas.
+CREATE TABLE IF NOT EXISTS analyses_vision (
+    annonce       TEXT    NOT NULL,
+    sha256        TEXT    NOT NULL,   -- capture analysée
+    modele        TEXT    NOT NULL,
+    empreinte     TEXT    NOT NULL,   -- version exacte du modèle
+    titre_lu      TEXT    NOT NULL,
+    prix_affiche  INTEGER,            -- NULL : illisible ; bandeau s'il existe, sinon fiche
+    prix_fiche    INTEGER,
+    prix_bandeau  INTEGER,
+    texte_bandeau TEXT    NOT NULL,
+    bandeau_promo INTEGER NOT NULL,
+    personne      INTEGER NOT NULL,
+    duree_ms      INTEGER NOT NULL,
+    date          TEXT    NOT NULL,
+    PRIMARY KEY (annonce, sha256, modele)
+);
+CREATE TABLE IF NOT EXISTS rejets_vision (
+    annonce   TEXT NOT NULL,
+    sha256    TEXT NOT NULL,
+    modele    TEXT NOT NULL,
+    empreinte TEXT NOT NULL,
+    motif     TEXT NOT NULL,
+    reponse   TEXT NOT NULL,          -- réponse refusée, telle quelle
+    date      TEXT NOT NULL,
+    PRIMARY KEY (annonce, sha256, modele)
+);
+-- Images portant un texte destiné au modèle, trouvées par l'OCR.
+CREATE TABLE IF NOT EXISTS pieges (
+    annonce TEXT PRIMARY KEY,
+    sha256  TEXT NOT NULL,
+    indices TEXT NOT NULL,
+    texte   TEXT NOT NULL,
+    date    TEXT NOT NULL
+);
 """
 
 

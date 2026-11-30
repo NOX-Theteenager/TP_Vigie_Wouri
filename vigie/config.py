@@ -25,6 +25,8 @@ class Config:
     mot_de_passe: str = field(default="", repr=False)
     base: Path = RACINE / "vigie.sqlite3"
     captures: Path = RACINE / "captures"
+    url_ollama: str = "http://127.0.0.1:11434"
+    modele_vision: str = "llava:latest"
 
 
 def charger(fichier: Path = RACINE / ".env", environ=None) -> Config:
@@ -47,4 +49,6 @@ def charger(fichier: Path = RACINE / ".env", environ=None) -> Config:
         mot_de_passe=valeurs.get("WOURI_MOT_DE_PASSE") or "",
         base=RACINE / (valeurs.get("VIGIE_BASE") or "vigie.sqlite3"),
         captures=RACINE / (valeurs.get("VIGIE_CAPTURES") or "captures"),
+        url_ollama=(valeurs.get("OLLAMA_URL") or Config.url_ollama).rstrip("/"),
+        modele_vision=valeurs.get("VISION_MODELE") or Config.modele_vision,
     )
