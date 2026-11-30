@@ -30,9 +30,10 @@ Le texte brouillé de `data-v` n'est pas décodé : ce serait contourner la lect
 5. **Statut** : `conforme` si prix lu = prix saisi, `suspecte` sinon, `illisible` si rien n'est lu.
 6. **Jeton visuel** : bas de la capture agrandi, puis OCR. « O0 » est ramené à « 0 » :
    la police dessine le zéro avec un point et la lettre O n'existe pas en hexadécimal.
-7. **Photos presque identiques** : si la mission 4 a rempli `images(annonce, url, phash)`,
-   deux photos d'annonces différentes à moins de 6 bits d'écart (distance de Hamming)
-   rendent les deux annonces suspectes.
+7. **Photos presque identiques** : la mission 4 calcule l'empreinte perceptuelle (dHash, 64 bits)
+   de chaque photo dans `images_telechargees(url, phash)` ; la table `photos` relie chaque photo
+   à son annonce. Deux photos d'annonces différentes à 6 bits d'écart au plus (distance de
+   Hamming) rendent les deux annonces suspectes.
 
 Table produite :
 

@@ -18,9 +18,9 @@ Meilleur prétraitement : **recadrage+agrandissement+binarisation**. Celui utili
 | | Signalée par la Vigie | Non signalée |
 |---|---|---|
 | **Réellement suspecte** | 9 (vrais positifs) | 0 (faux négatifs) |
-| **Réellement conforme** | 0 (faux positifs) | 21 (vrais négatifs) |
+| **Réellement conforme** | 1 (faux positifs) | 20 (vrais négatifs) |
 
-- Précision = VP / (VP + FP) = 100.0 %
+- Précision = VP / (VP + FP) = 90.0 %
 - Rappel = VP / (VP + FN) = 100.0 %
 
 ## Erreurs de lecture du meilleur prétraitement
