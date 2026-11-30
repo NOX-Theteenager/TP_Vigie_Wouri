@@ -24,6 +24,7 @@ class Config:
     # repr=False : le mot de passe n'apparaît jamais dans un journal
     mot_de_passe: str = field(default="", repr=False)
     base: Path = RACINE / "vigie.sqlite3"
+    captures: Path = RACINE / "captures"
 
 
 def charger(fichier: Path = RACINE / ".env", environ=None) -> Config:
@@ -45,4 +46,5 @@ def charger(fichier: Path = RACINE / ".env", environ=None) -> Config:
         identifiant=valeurs.get("WOURI_IDENTIFIANT") or groupe,
         mot_de_passe=valeurs.get("WOURI_MOT_DE_PASSE") or "",
         base=RACINE / (valeurs.get("VIGIE_BASE") or "vigie.sqlite3"),
+        captures=RACINE / (valeurs.get("VIGIE_CAPTURES") or "captures"),
     )
