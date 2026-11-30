@@ -75,7 +75,7 @@ sont donc écrites une seule fois, et aucun composant ne peut les oublier.
     python -m pytest -v
     python -m vigie.sonde /annonces/
     python -m vigie.sonde '/recherche?q=x'     # refusée, seul robots.txt est demandé
-    sqlite3 vigie.sqlite3 'SELECT * FROM requetes'
+    python -m sqlite3 vigie.sqlite3 'SELECT * FROM requetes'
 
 Avec un nouveau code de groupe : modifier `WOURI_GROUPE` dans `.env` (ou exporter la
 variable), relancer le site, supprimer `vigie.sqlite3`. Aucun changement de code.
