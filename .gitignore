@@ -13,18 +13,13 @@
 /Sujet_TP_Vigie_Wouri.pdf
 
 # Données produites : images, captures, journaux
-/images/
-/captures/
-/logs/
-*.log
+#/images/
+#/captures/
+#/logs/
+
 
 # Python
-__pycache__/
-*.pyc
-.pytest_cache/
-.scrapy/
-.venv*/
+
 
 # Base de travail (la base livrée est remise à part)
-*.sqlite3
-*.sqlite3-*
+
