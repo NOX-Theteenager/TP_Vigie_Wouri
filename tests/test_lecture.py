@@ -114,11 +114,13 @@ def test_seconde_execution_sans_doublon(tmp_path):
 def test_photos_presque_identiques(tmp_path):
     connexion = base_de_test(tmp_path)
     lecture.verifier(None, connexion)
-    connexion.execute("CREATE TABLE images (annonce TEXT, url TEXT, phash TEXT)")
-    connexion.executemany("INSERT INTO images VALUES (?, ?, ?)", [
-        ("A0001", "u1", "ffff0000ffff0000"),
-        ("A0003", "u3", "ffff0000ffff0001"),   # 1 bit de différence : presque identique
-        ("A0025", "u25", "0123456789abcdef")])
+    # Comme la mission 4 : empreinte par adresse de photo, et photos -> annonce
+    for annonce, url, empreinte in (("A0001", "u1", "ffff0000ffff0000"),
+                                    ("A0003", "u3", "ffff0000ffff0001"),   # 1 bit d'écart : presque identique
+                                    ("A0025", "u25", "0123456789abcdef")):
+        base.noter_photo(connexion, annonce, url, 400)
+        connexion.execute("INSERT INTO images_telechargees (url, phash, statut_validation, date_telechargement)"
+                          " VALUES (?, ?, 'ok', '2026-11-30')", (url, empreinte))
     jour = connexion.execute("SELECT max(jour) FROM verifications").fetchone()[0]
     assert lecture.signaler_photos_identiques(connexion, jour) == 2
     assert lecture.signaler_photos_identiques(connexion, jour) == 0   # pas de motif en double

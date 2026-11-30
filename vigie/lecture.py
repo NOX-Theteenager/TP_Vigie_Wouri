@@ -236,9 +236,15 @@ def verifier(reglages, connexion, seulement=(), pretraitement: str = PRETRAITEME
 
 # --------------------------------------------------------------------------- photos presque identiques
 
-# Contrat avec la mission 4 : elle range l'empreinte perceptuelle de chaque photo
-# dans une table images(annonce, url, phash), phash en hexadécimal (64 bits).
+# Empreintes perceptuelles calculées par la mission 4 (dHash de 64 bits, en hexadécimal) dans
+# images_telechargees(url, phash). Le lien photo -> annonce est dans la table photos (mission 2 et 3).
 SEUIL_HAMMING = 6   # bits différents au plus pour dire « presque identique »
+
+PHOTOS_AVEC_EMPREINTE = """
+SELECT DISTINCT p.annonce, i.phash
+FROM images_telechargees i JOIN photos p ON p.url = i.url
+WHERE i.phash IS NOT NULL
+"""
 
 
 def distance(a: str, b: str) -> int:
@@ -249,14 +255,12 @@ def distance(a: str, b: str) -> int:
 def signaler_photos_identiques(connexion, jour: str) -> int:
     """Marque suspectes les annonces dont une photo ressemble à celle d'une AUTRE annonce."""
     existe = connexion.execute(
-        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'images'").fetchone()
-    colonnes = {c[1] for c in connexion.execute("PRAGMA table_info(images)")} if existe else set()
-    if not {"annonce", "phash"} <= colonnes:
-        journal.warning("pas d'empreintes perceptuelles (table images de la mission 4) : "
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'images_telechargees'").fetchone()
+    photos = connexion.execute(PHOTOS_AVEC_EMPREINTE).fetchall() if existe else []
+    if not photos:
+        journal.warning("pas d'empreintes perceptuelles (mission 4 : images_telechargees vide) : "
                         "comparaison des photos sautée")
         return 0
-    photos = connexion.execute(
-        "SELECT annonce, phash FROM images WHERE phash IS NOT NULL AND annonce IS NOT NULL").fetchall()
     paires = set()
     for i, (annonce_a, hash_a) in enumerate(photos):
         for annonce_b, hash_b in photos[i + 1:]:
