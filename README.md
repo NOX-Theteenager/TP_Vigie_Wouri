@@ -14,9 +14,11 @@ TP de groupe, KEYCE M1, 2026-2027.
 
     python -m pytest                      # tests, sans le site
     python -m vigie.sonde /annonces/      # une requête passant par le module de collecte
+    scrapy crawl annonces                 # mission 2 : annonces, photos, partenaires
 
 
 
 ## Documentation
 
 - [docs/mission1.md](docs/mission1.md) : module de collecte responsable
+- [docs/mission2.md](docs/mission2.md) : collecte des annonces avec Scrapy
