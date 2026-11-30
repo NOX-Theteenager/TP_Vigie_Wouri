@@ -10,11 +10,15 @@ TP de groupe, KEYCE M1, 2026-2027.
     .venv/bin/pip install -r requirements.txt
     cp .env.example .env      # puis compléter
 
+Guide complet, site et données compris : [docs/installation.md](docs/installation.md)
+
 ## Utilisation
 
     python -m pytest                      # tests, sans le site
     python -m vigie.sonde /annonces/      # une requête passant par le module de collecte
     scrapy crawl annonces                 # mission 2 : annonces, photos, partenaires
+    python -m vigie.captures              # mission 3 : captures des fiches
+    python -m vigie.espace                # mission 3 : statistiques partenaire
 
 
 
@@ -22,3 +26,4 @@ TP de groupe, KEYCE M1, 2026-2027.
 
 - [docs/mission1.md](docs/mission1.md) : module de collecte responsable
 - [docs/mission2.md](docs/mission2.md) : collecte des annonces avec Scrapy
+- [docs/mission3.md](docs/mission3.md) : rendu dynamique et captures

@@ -89,6 +89,28 @@ CREATE TABLE IF NOT EXISTS collectes (
     erreurs    INTEGER NOT NULL,
     complete   INTEGER NOT NULL       -- 1 : tout a été vu, sans erreur
 );
+
+-- Mission 3. Une capture par annonce et par jour.
+CREATE TABLE IF NOT EXISTS captures (
+    annonce    TEXT NOT NULL,
+    chemin     TEXT NOT NULL,         -- relatif à la racine du projet si possible
+    sha256     TEXT NOT NULL,
+    date       TEXT NOT NULL,         -- heure locale ISO 8601
+    url        TEXT NOT NULL,
+    navigateur TEXT NOT NULL          -- version, fenêtre et facteur d'échelle
+);
+CREATE UNIQUE INDEX IF NOT EXISTS captures_jour ON captures (annonce, substr(date, 1, 10));
+
+CREATE TABLE IF NOT EXISTS statistiques (
+    annonce       TEXT    NOT NULL,
+    jour          TEXT    NOT NULL,
+    vues          INTEGER NOT NULL,
+    clics         INTEGER NOT NULL,
+    ajouts_panier INTEGER NOT NULL,
+    ventes        INTEGER NOT NULL,
+    genere_le     TEXT    NOT NULL,   -- date donnée par l'API
+    PRIMARY KEY (annonce, jour)
+);
 """
 
 
@@ -162,3 +184,14 @@ def noter_collecte(connexion, jour, debut, annoncees, collectees, rejets, erreur
     inserer(connexion, "collectes", {
         "jour": jour, "debut": debut, "fin": maintenant(), "annoncees": annoncees,
         "collectees": collectees, "rejets": rejets, "erreurs": erreurs, "complete": int(complete)})
+
+
+def noter_capture(connexion, annonce, chemin, sha256, date, url, navigateur) -> None:
+    # L'index unique (annonce, jour) remplace la capture du même jour.
+    inserer(connexion, "captures", {
+        "annonce": annonce, "chemin": chemin, "sha256": sha256,
+        "date": date, "url": url, "navigateur": navigateur})
+
+
+def noter_statistique(connexion, jour: str, genere_le: str, ligne: dict) -> None:
+    inserer(connexion, "statistiques", {**ligne, "jour": jour, "genere_le": genere_le})
