@@ -54,7 +54,7 @@ sont donc écrites une seule fois, et aucun composant ne peut les oublier.
   le serveur pourrait comprendre comme `/images/originaux/`.
 - **Pourquoi suivre les redirections à la main ?** Le suivi automatique de httpx2
   demanderait la nouvelle adresse sans contrôle.
-- **robots.txt en erreur 5xx ou injoignable** : on ne collecte rien. En 404, il n'y a
+- **robots.txt en erreur 5xx ou injoignable** : on ne collecte rien de toute l'exécution. En 404, il n'y a
   pas de règle et tout est permis (RFC 9309).
 - **Pourquoi pas le robots.txt de Wikimedia ?** Il vise les robots d'indexation ; l'API
   relève de la politique des API (sujet, section 3.2).
@@ -75,7 +75,7 @@ sont donc écrites une seule fois, et aucun composant ne peut les oublier.
     python -m pytest -v
     python -m vigie.sonde /annonces/
     python -m vigie.sonde '/recherche?q=x'     # refusée, seul robots.txt est demandé
-    sqlite3 vigie.sqlite3 'SELECT * FROM requetes'
+    python -m sqlite3 vigie.sqlite3 'SELECT * FROM requetes'
 
 Avec un nouveau code de groupe : modifier `WOURI_GROUPE` dans `.env` (ou exporter la
 variable), relancer le site, supprimer `vigie.sqlite3`. Aucun changement de code.
