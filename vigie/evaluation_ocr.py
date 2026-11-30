@@ -103,7 +103,10 @@ def pourcent(x):
 
 def ecrire(taux: dict, matrice: dict, reference: list[dict]) -> Path:
     n = len(reference)
-    meilleur = max(taux, key=lambda nom: taux[nom]["justes"])
+    record = max(r["justes"] for r in taux.values())
+    ex_aequo = [nom for nom, r in taux.items() if r["justes"] == record]
+    # À égalité, on garde celui que la Vigie utilise déjà : pas de changement sans gain mesuré.
+    meilleur = lecture.PRETRAITEMENT if lecture.PRETRAITEMENT in ex_aequo else ex_aequo[0]
     lignes = [
         "# Mission 5 et volet IA : résultats", "",
         f"Échantillon de référence : {n} annonces relevées à la main (`reference.csv`).", "",
@@ -111,7 +114,8 @@ def ecrire(taux: dict, matrice: dict, reference: list[dict]) -> Path:
         "| Prétraitement | Prix justes | Taux |", "|---|---|---|"]
     for nom, r in taux.items():
         lignes.append(f"| {nom} | {r['justes']} / {r['total']} | {pourcent(r['justes'] / r['total'] if r['total'] else None)} |")
-    lignes += ["", f"Meilleur prétraitement : **{meilleur}**. "
+    egalite = f" (à égalité : {', '.join(ex_aequo)})" if len(ex_aequo) > 1 else ""
+    lignes += ["", f"Meilleur prétraitement : **{meilleur}**{egalite}. "
                f"Celui utilisé par la Vigie (`lecture.PRETRAITEMENT`) : **{lecture.PRETRAITEMENT}**.", ""]
     if meilleur != lecture.PRETRAITEMENT and taux[meilleur]["justes"] > taux[lecture.PRETRAITEMENT]["justes"]:
         lignes += ["> À corriger : mettre `PRETRAITEMENT` sur le meilleur dans `vigie/lecture.py`.", ""]

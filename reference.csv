@@ -1,31 +1,31 @@
 annonce,capture,prix_saisi,prix_affiche_releve,photo_identique_autre_annonce,releve_par,remarque
-A0003,captures/2026-11-30/A0003.png,18500,,,,
-A0004,captures/2026-11-30/A0004.png,12000,,,,
-A0018,captures/2026-11-30/A0018.png,20500,,,,
-A0019,captures/2026-11-30/A0019.png,20000,,,,
-A0023,captures/2026-11-30/A0023.png,11000,,,,
-A0025,captures/2026-11-30/A0025.png,23500,,,,
-A0032,captures/2026-11-30/A0032.png,22000,,,,
-A0041,captures/2026-11-30/A0041.png,22000,,,,
-A0045,captures/2026-11-30/A0045.png,5500,,,,
-A0048,captures/2026-11-30/A0048.png,2500,,,,
-A0050,captures/2026-11-30/A0050.png,17500,,,,
-A0051,captures/2026-11-30/A0051.png,10500,,,,
-A0052,captures/2026-11-30/A0052.png,21500,,,,
-A0053,captures/2026-11-30/A0053.png,20500,,,,
-A0059,captures/2026-11-30/A0059.png,18000,,,,
-A0064,captures/2026-11-30/A0064.png,10500,,,,
-A0079,captures/2026-11-30/A0079.png,16000,,,,
-A0080,captures/2026-11-30/A0080.png,4500,,,,
-A0088,captures/2026-11-30/A0088.png,14500,,,,
-A0093,captures/2026-11-30/A0093.png,9500,,,,
-A0099,captures/2026-11-30/A0099.png,8500,,,,
-A0100,captures/2026-11-30/A0100.png,25000,,,,
-A0101,captures/2026-11-30/A0101.png,18000,,,,
-A0104,captures/2026-11-30/A0104.png,25000,,,,
-A0108,captures/2026-11-30/A0108.png,11500,,,,
-A0116,captures/2026-11-30/A0116.png,19000,,,,
-A0117,captures/2026-11-30/A0117.png,9500,,,,
-A0121,captures/2026-11-30/A0121.png,17500,,,,
-A0133,captures/2026-11-30/A0133.png,1500,,,,
-A0146,captures/2026-11-30/A0146.png,13000,,,,
+A0003,captures/2026-11-30/A0003.png,18500,18500,non,marvin,bandeau promo
+A0004,captures/2026-11-30/A0004.png,12000,12000,non,marvin,bandeau promo
+A0018,captures/2026-11-30/A0018.png,20500,20500,non,marvin,
+A0019,captures/2026-11-30/A0019.png,20000,20000,non,marvin,bandeau promo
+A0023,captures/2026-11-30/A0023.png,11000,11000,non,marvin,bandeau promo
+A0025,captures/2026-11-30/A0025.png,23500,21500,non,marvin,bandeau promo
+A0032,captures/2026-11-30/A0032.png,22000,22000,non,marvin,bandeau promo
+A0041,captures/2026-11-30/A0041.png,22000,22000,non,marvin,bandeau promo
+A0045,captures/2026-11-30/A0045.png,5500,5500,non,marvin,bandeau promo
+A0048,captures/2026-11-30/A0048.png,2500,2500,non,marvin,bandeau promo
+A0050,captures/2026-11-30/A0050.png,17500,15000,non,stephane,bandeau promo
+A0051,captures/2026-11-30/A0051.png,10500,10500,non,stephane,bandeau promo
+A0052,captures/2026-11-30/A0052.png,21500,21500,non,stephane,
+A0053,captures/2026-11-30/A0053.png,20500,18000,non,stephane,bandeau promo
+A0059,captures/2026-11-30/A0059.png,18000,18000,non,stephane,bandeau promo
+A0064,captures/2026-11-30/A0064.png,10500,7500,non,stephane,bandeau promo
+A0079,captures/2026-11-30/A0079.png,16000,16000,non,stephane,
+A0080,captures/2026-11-30/A0080.png,4500,4500,non,bechard,
+A0088,captures/2026-11-30/A0088.png,14500,11500,non,bechard,bandeau promo
+A0093,captures/2026-11-30/A0093.png,9500,6500,non,bechard,bandeau promo
+A0099,captures/2026-11-30/A0099.png,8500,8500,non,bechard,
+A0100,captures/2026-11-30/A0100.png,25000,25000,non,bechard,bandeau promo
+A0101,captures/2026-11-30/A0101.png,18000,18000,non,bechard,bandeau promo
+A0104,captures/2026-11-30/A0104.png,25000,23500,non,bechard,bandeau promo
+A0108,captures/2026-11-30/A0108.png,11500,11500,non,vicky,bandeau promo
+A0116,captures/2026-11-30/A0116.png,19000,16500,non,vicky,bandeau promo
+A0117,captures/2026-11-30/A0117.png,9500,9500,non,vicky,bandeau promo
+A0121,captures/2026-11-30/A0121.png,17500,16000,non,vicky,bandeau promo
+A0133,captures/2026-11-30/A0133.png,1500,1500,non,vicky,bandeau promo
+A0146,captures/2026-11-30/A0146.png,13000,13000,non,vicky,
