@@ -12,7 +12,8 @@ from typing import Iterable
 from . import base
 from .collecte import Collecteur
 from .config import Config
-from .telechargement import telecharger_image
+from .config import RACINE
+from .telechargement import nom_stable, telecharger_image
 
 journal = logging.getLogger("vigie.commons")
 
@@ -23,15 +24,10 @@ VILLES_CATEGORIES: dict[str, list[str]] = {
     "Bafoussam": ["Category:Bafoussam"],
 }
 LARGEUR_MAX_MINIATURE = 800
-LICENCES_AUTORISEES = (
-    "public domain",
-    "pd",
-    "cc0",
-    "cc by",
-    "cc-by",
-    "cc by-sa",
-    "cc-by-sa",
-)
+# Wikimedia arrondit les miniatures à des largeurs standard (330, 500, 960…) : une
+# demande à 800 donne un fichier de 960. On demande donc 500, et la largeur réelle
+# est vérifiée après le téléchargement.
+LARGEUR_DEMANDEE = 500
 
 
 def _nettoyer_html(texte: str | None) -> str:
@@ -42,26 +38,20 @@ def _nettoyer_html(texte: str | None) -> str:
     return re.sub(r"\s+", " ", propre).strip()
 
 
+# Une licence est retenue seulement si elle est l'une de celles-ci, exactement
+# (version et portage éventuels mis à part). Tout le reste est refusé.
+LICENCE_RETENUE = re.compile(
+    r"^(?:public domain|domaine public|pd(?:[- ][\w.-]+)?|cc0(?: 1\.0)?(?: universal)?"
+    r"|cc[- ]by(?:[- ]sa)?(?:[- ]\d\.\d)?(?:[- ][a-z]{2,3})?)$")
+
+
 def _licence_autorisee(extmetadata: dict) -> tuple[bool, str]:
-    """Vérifie si la licence déclarée est dans les licences autorisées."""
-    short_name = _nettoyer_html((extmetadata.get("LicenseShortName") or {}).get("value"))
-    license_id = _nettoyer_html((extmetadata.get("License") or {}).get("value"))
-    usage_terms = _nettoyer_html((extmetadata.get("UsageTerms") or {}).get("value"))
-
-    candidat = short_name or license_id or usage_terms or "Inconnue"
-    norm = candidat.lower().replace("_", " ").strip()
-
-    # Refuser explicitement les variantes NonCommercial ou NoDerivatives
-    if "noncommercial" in norm or "nc" in re.findall(r"\b[a-z0-9-]+\b", norm) and "cc-by-nc" in norm:
-        return False, candidat
-    if "no derivatives" in norm or "nd" in re.findall(r"\b[a-z0-9-]+\b", norm) and "nd" in norm.split():
-        return False, candidat
-
-    for motif in LICENCES_AUTORISEES:
-        if motif in norm:
-            return True, candidat
-
-    return False, candidat
+    """Domaine public, CC0, CC BY et CC BY-SA. NC, ND, GFDL, inconnues : refusées."""
+    nom = _nettoyer_html((extmetadata.get("LicenseShortName") or {}).get("value"))
+    code = _nettoyer_html((extmetadata.get("License") or {}).get("value"))
+    libelle = nom or code or "Inconnue"
+    candidats = {re.sub(r"[\s_]+", " ", x).strip().lower() for x in (nom, code) if x}
+    return any(LICENCE_RETENUE.match(c) for c in candidats), libelle
 
 
 def formater_credit(auteur: str, licence: str, url_description: str) -> str:
@@ -77,7 +67,7 @@ async def collecter_commons_ville(
     ville: str,
     categories: Iterable[str],
     *,
-    dossier_images: Path = Path("images/commons"),
+    dossier_images: Path = RACINE / "images" / "commons",
     telecharger_fichiers: bool = True,
     limite_par_categorie: int = 25,
 ) -> list[dict]:
@@ -97,7 +87,7 @@ async def collecter_commons_ville(
             "gcmlimit": str(min(50, max(1, limite_par_categorie))),
             "prop": "imageinfo",
             "iiprop": "url|size|sha1|extmetadata",
-            "iiurlwidth": str(min(800, LARGEUR_MAX_MINIATURE)),
+            "iiurlwidth": str(LARGEUR_DEMANDEE),
         }
         suite: dict[str, str] = {}
         collectees_cat = 0
@@ -137,12 +127,9 @@ async def collecter_commons_ville(
                 credit = formater_credit(auteur, licence_libelle, url_desc)
 
                 if telecharger_fichiers:
-                    nom_propre = re.sub(r"[^A-Za-z0-9._-]", "_", titre.split(":", 1)[-1])[:60]
-                    if not nom_propre.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
-                        nom_propre = f"{nom_propre}.jpg"
                     res_dl = await telecharger_image(
-                        vigie, connexion, thumb_url, dossier_images / ville.lower(), nom_propre
-                    )
+                        vigie, connexion, thumb_url, dossier_images / ville.lower(),
+                        nom_stable(thumb_url), largeur_max=LARGEUR_MAX_MINIATURE)
                     if res_dl["statut_validation"] not in ("ok", "non_modifie"):
                         continue
 
@@ -152,8 +139,10 @@ async def collecter_commons_ville(
                     "titre_fichier": titre,
                     "ville": ville,
                     "url_miniature": thumb_url,
-                    "largeur": int(thumb_width),
-                    "hauteur": int(thumb_height) if thumb_height else None,
+                    # Dimensions réelles du fichier quand il est téléchargé
+                    "largeur": res_dl["largeur"] if telecharger_fichiers else int(thumb_width),
+                    "hauteur": res_dl["hauteur"] if telecharger_fichiers else (
+                        int(thumb_height) if thumb_height else None),
                     "sha1": info.get("sha1"),
                     "licence": licence_libelle,
                     "auteur": auteur,

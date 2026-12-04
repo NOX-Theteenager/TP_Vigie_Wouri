@@ -1,6 +1,7 @@
 """Mission 3 : espace partenaire, puis rejeu de l'API interne.
 
-    python -m vigie.espace
+    python -m vigie.espace              # statistiques
+    python -m vigie.espace journal      # journal d'accès du 14 novembre (volet cybersécurité)
 
 1. Le navigateur se connecte et affiche le tableau de bord.
 2. On observe la requête que la page envoie à l'API interne.
@@ -9,11 +10,14 @@
 
 import asyncio
 import logging
+import re
 import sys
 from datetime import date
+from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlsplit
 
+from parsel import Selector
 from pydantic import BaseModel, Field, ValidationError
 
 from . import base, config, navigateur
@@ -92,11 +96,47 @@ async def relever(reglages, connexion, transport=None) -> int:
     return len(donnees.annonces)
 
 
-def main() -> int:
+JOURNAL_14 = re.compile(r"14\s+novembre", re.IGNORECASE)
+
+
+async def telecharger_journal(reglages, connexion, dossier: Path, transport=None) -> Path:
+    """Télécharge le journal d'accès du 14 novembre, publié dans l'espace partenaire.
+
+    L'adresse n'est pas écrite dans le code : elle est lue sur la page des journaux.
+    """
+    if not reglages.mot_de_passe:
+        raise ConnexionRefusee("WOURI_MOT_DE_PASSE absent de .env")
+    async with Collecteur(reglages, connexion, transport=transport) as vigie:
+        async with navigateur.ouvrir(vigie, connexion) as (contexte, _, _):
+            await observer_api(reglages, contexte)  # connexion, une seule tentative
+        index = await vigie.requete("GET", reglages.url_wouri + "/espace/")
+        liens = Selector(text=index.text).xpath("//a[contains(@href, 'journaux')]/@href").getall()
+        if not liens:
+            raise ErreurCollecte("lien vers les journaux introuvable dans l'espace partenaire")
+        page = await vigie.requete("GET", str(index.url.join(liens[0])))
+        cibles = [a.attrib["href"] for a in Selector(text=page.text).xpath("//a[@href]")
+                  if JOURNAL_14.search(a.xpath("string()").get())]
+        if len(cibles) != 1:
+            raise ErreurCollecte(f"journal du 14 novembre : {len(cibles)} liens trouvés, 1 attendu")
+        adresse = page.url.join(cibles[0])
+        reponse = await vigie.requete("GET", str(adresse))
+    if reponse.status_code != 200:
+        raise ErreurCollecte(f"journal : statut {reponse.status_code}")
+    dossier.mkdir(parents=True, exist_ok=True)
+    chemin = dossier / Path(adresse.path).name
+    chemin.write_bytes(reponse.content)
+    journal.info("%s : %d lignes", chemin, reponse.content.count(b"\n"))
+    return chemin
+
+
+def main(arguments=()) -> int:
     reglages = config.charger()
     connexion = base.ouvrir(reglages.base)
     try:
-        asyncio.run(relever(reglages, connexion))
+        if list(arguments) == ["journal"]:
+            asyncio.run(telecharger_journal(reglages, connexion, config.RACINE / "logs"))
+        else:
+            asyncio.run(relever(reglages, connexion))
         return 0
     except ErreurCollecte as erreur:
         journal.error("%s", erreur)
@@ -108,4 +148,4 @@ def main() -> int:
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s : %(message)s")
     logging.getLogger("httpx2").setLevel(logging.WARNING)
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

@@ -1,4 +1,5 @@
-/home/bechard/tp/TP_Vigie_Wouri/logs/*.log {
+# Modèle : @LOGS@ est remplacé par le dossier des journaux (scripts/run_asi_quotidien.sh).
+@LOGS@/*.log {
     daily
     rotate 14
     compress

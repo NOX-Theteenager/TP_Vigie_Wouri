@@ -83,11 +83,11 @@ pip install -r requirements.txt
 # installée). Le mot de passe peut être demandé, pour les bibliothèques système.
 playwright install --with-deps --only-shell chromium
 
-# Tout vérifier SANS le site : 105 tests.
+# Tout vérifier SANS le site : 174 tests.
 python -m pytest -q
 ```
 
-Attendu : `105 passed`. Le code fonctionne sur votre machine.
+Attendu : `174 passed`. Le code fonctionne sur votre machine.
 
 ---
 
@@ -437,7 +437,7 @@ Pour montrer qu'un simple client HTTP suffit, avec la session et l'en-tête obse
 ## Vérification finale
 
 ```bash
-# 1. Les tests passent : 105 passed.
+# 1. Les tests passent : 174 passed.
 python -m pytest -q
 
 # 2. Aucun doublon : relancer la mission 2 (3 min), puis compter. Toujours 147.

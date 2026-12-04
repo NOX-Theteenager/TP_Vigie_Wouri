@@ -2,7 +2,7 @@
 
 **Projet :** Vigie Wouri Marketplace (`G02`)  
 **Branche de travail :** `LordLennyx`  
-**Stack :** Python 3.14+, `asyncio`, `httpx2`, `Pillow`, `SQLite`
+**Stack :** Python 3.12, `asyncio`, `httpx2`, `Pillow`, `SQLite`
 
 ---
 
@@ -54,17 +54,40 @@ La Mission 4 étend la collecte de la Vigie vers le traitement asynchrone des re
 
 ---
 
-## 4. Résultats et vérifications en base (`locale.sqlite3`)
+## 4. Résultats et vérifications en base (`vigie.sqlite3`)
 
 * **Photos d'annonces (`images_telechargees`) :**
   * `915` images téléchargées et validées (`statut_validation = 'ok'`).
   * `915` empreintes `sha256` et `915` empreintes perceptuelles `phash` renseignées.
   * `255` images avec appareil EXIF, `255` avec date EXIF et `45` avec coordonnées GPS EXIF.
-* **Point d'attention résolu sur Commons :** lors d'un premier passage, Wikimedia a servi des aperçus sur `thumb.wikimedia.org` ; l'ajout de `https://thumb.wikimedia.org:443` dans `vigie/sources.py` et le maintien strict de `iiurlwidth=800` / `<= 800 px` ont permis d'aligner la collecte sur les règles de sécurité et de taille.
+* **Point d'attention sur Commons :** Wikimedia sert les aperçus sur `thumb.wikimedia.org`, ajouté dans `vigie/sources.py`. Voir aussi la section 6 : la largeur demandée n'est pas celle reçue.
 
 ---
 
 ## 5. Règles Git et hygiène du dépôt
 
 * Tout le développement s'effectue sur la branche **`LordLennyx`** (jamais de commit direct sur la branche principale).
-* Les fichiers sensibles ou volumineux générés localement (`.env`, `*.sqlite3`, `captures/`, dossiers d'images téléchargées) restent exclus du suivi Git.
+* Les fichiers sensibles ou volumineux générés localement (`.env`, `captures/`, `images/`) restent exclus du suivi Git. La base `vigie.sqlite3` est versionnée : c'est un livrable.
+
+---
+
+## 6. Corrections après vérification (4 décembre 2026)
+
+Commandes :
+
+    python -m vigie.commons --annonces-only    # photos des annonces
+    python -m vigie.commons --commons-only     # Wikimedia Commons
+    python -m pytest -v tests/test_telechargement.py
+
+| Défaut constaté en exécutant | Correction |
+| :--- | :--- |
+| Après un 304, largeur et hauteur effacées en base | Un 304 garde toute la ligne précédente ; seuls la date, l'ETag et le statut changent |
+| Fichier nommé d'après son rang (`photo_0001_…`) : une nouvelle photo décale les noms, et un 304 renverrait au fichier d'une autre image | Nom tiré de l'adresse (`nom_stable`) : le même à chaque exécution |
+| `If-None-Match` envoyé même si le fichier local a disparu | Envoyé seulement si le fichier existe ; sinon l'image est retéléchargée |
+| Une erreur sur une image arrêtait tout le lot (`asyncio.gather`) | L'image en échec est notée `erreur`, les autres continuent |
+| Licences CC BY-NC, CC BY-ND et « Copyrighted » acceptées (recherche de « cc by » dans le texte) | Liste fermée : domaine public, CC0, CC BY, CC BY-SA ; tout le reste refusé |
+| 73 miniatures Commons sur 92 faisaient 960 px : Wikimedia arrondit à des largeurs standard (330, 500, 960…), une demande à 800 donne 960 | Demande à 500 px, et largeur réelle vérifiée après téléchargement (refus `rejete_largeur` au-delà de 800) |
+| Noms de fichiers Commons tronqués à 60 caractères : 8 collisions sur 100 | Nom tiré de l'adresse |
+| Dossiers relatifs au dossier courant | Relatifs à la racine du projet |
+| Aucun test | `tests/test_telechargement.py` : 24 tests, faux site et fausse API |
+
