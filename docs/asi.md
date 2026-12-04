@@ -1,54 +1,80 @@
-# Volet ASI — Stockage, gains HTTP 304, miniatures, purge, sauvegarde, rotation des logs et planification
+# Volet ASI : exploitation de la plateforme
 
-**Projet :** Vigie Wouri Marketplace (`G02`)  
-**Branche de travail :** `LordLennyx`  
-**Fichiers concernés :** `vigie/asi.py`, `scripts/run_asi_quotidien.sh`, `config/logrotate-vigie-asi`, `docs/asi.md`
+    python -m vigie.asi mesurer --depuis 2026-12-04T01:50   # fichiers, octets, 304, volume économisé
+    python -m vigie.asi miniatures                         # vignettes des captures (rapports/miniatures)
+    python -m vigie.asi purger                             # simulation : affiche ce qui serait effacé
+    python -m vigie.asi purger --appliquer                 # efface vraiment
+    python -m vigie.asi sauvegarder                        # copie de la base dans sauvegardes/
+    python -m vigie.asi controler                          # code 1 si la collecte du jour a échoué
+    scripts/run_asi_quotidien.sh                           # tout, dans l'ordre, avec alertes
+    python -m pytest -v tests/test_asi.py
 
----
+Tous les chemins partent de la racine du projet ; la base est celle de `.env` (`VIGIE_BASE`).
 
-## 1. Vue d'ensemble du volet ASI
+## Mesures
 
-Le volet **ASI (Administration Système et Infrastructure)** couvre la mesure de l'empreinte disque et des temps d'exécution, l'évaluation des gains réseau liés aux réponses HTTP `304 Not Modified`, la génération de miniatures pour les rapports, la purge contrôlée des données anciennes ou retirées, ainsi que l'exploitation quotidienne (sauvegarde SQLite, rotation des journaux, alertes d'échec et planification).
+- **Fichiers produits** : nombre et taille par dossier (`captures`, `images`, `rapports`,
+  `logs`, `sauvegardes`) et la base.
+- **304 et volume économisé** : la table `requetes` (mission 1) note chaque réponse. Pour
+  chaque 304 reçue depuis `--depuis`, le volume économisé est la taille de la dernière
+  réponse 200 de la même adresse : ce qu'il aurait fallu retélécharger.
+- **Durée de chaque étape** : écrite par le script quotidien dans `logs/vigie-quotidien.log`
+  (lignes « début » et « fin »). Les durées de référence sont dans `resultats.md`.
 
-| Composant | Rôle principal | Entrées / Sorties | Commande de vérification |
-| :--- | :--- | :--- | :--- |
-| `vigie/asi.py` | Mesure stockage/durées, gains `304`, miniatures et purge | `locale.sqlite3`, dossiers locaux -> rapport JSON / miniatures | `python3 -m vigie.asi` |
-| `scripts/run_asi_quotidien.sh` | Exécute sauvegarde SQLite + audit ASI + gestion d'erreur/alerte | `locale.sqlite3` -> `sauvegardes/`, `logs/asi.log`, `logs/alertes.log` | `./scripts/run_asi_quotidien.sh` |
-| `config/logrotate-vigie-asi` | Définit la rotation et la compression des journaux `logs/*.log` | `logs/*.log` -> archives journalières compressées (`14` jours) | `logrotate -d config/logrotate-vigie-asi` |
-| `cron` (`02h30`) | Déclenche automatiquement la routine quotidienne à `02h30` | Tâche planifiée -> exécution de `scripts/run_asi_quotidien.sh` | `crontab -l` |
-| `docs/asi.md` | Documente l'architecture, les règles et l'exploitation ASI | Synthèse technique et procédures | Lecture sur la branche `LordLennyx` |
+## Purge
 
----
+| Cible | Règle |
+|---|---|
+| Captures | plus de 30 jours, d'après la date en base et le nom du dossier `captures/AAAA-MM-JJ` |
+| Images des annonces retirées | annonce absente de la dernière collecte, image affichée par aucune annonce actuelle |
 
-## 2. Stockage, durées d'exécution, gains `304` et miniatures
+Deux sécurités :
+- **simulation par défaut** : rien n'est effacé sans `--appliquer` ;
+- **après une collecte incomplète, aucune image n'est effacée** : une annonce peut
+  manquer à cause d'une panne, pas parce qu'elle est retirée.
 
-* **Mesure du stockage et des durées (`mesurer_stockage` / `main`) :**
-  * Calcule le nombre de fichiers et la taille totale (`octets` et `Mo`) sur `captures/`, `images/`, `commons/`, `rapports/`, `logs/` et `sauvegardes/`.
-  * Mesure la durée globale d'exécution (`duree_execution_s`) de la passe ASI.
-* **Estimation des gains liés aux `304 Not Modified` (`mesurer_gains_304`) :**
-  * Interroge la table `requetes` de `locale.sqlite3` pour compter les réponses `304` et `200`, calculer la taille moyenne des réponses `200` et estimer la bande passante économisée (`octets_economises_estimes` / `mo_economises_estimes`).
-* **Génération de miniatures pour le rapport (`generer_miniatures_rapport`) :**
-  * Produit des miniatures redimensionnées (`thumbnail`, largeur max `320` px par défaut, JPEG qualité `80`) dans `rapports/miniatures/` sans altérer les images sources.
+Une image purgée garde sa ligne en base, avec le statut `purge`.
 
----
+## Sauvegarde
 
-## 3. Purge contrôlée des captures anciennes et des images d'annonces retirées
+`sauvegarder_base` utilise l'API de sauvegarde de SQLite (`connexion.backup`) : la copie
+est cohérente même pendant une écriture, et elle contient ce qui est encore dans le
+journal WAL, qu'une copie de fichier oublierait. La copie est vérifiée
+(`PRAGMA integrity_check`) ; les 14 dernières sont gardées.
 
-La fonction `purger_ressources` applique deux règles de nettoyage :
+## Exécution planifiée, journaux et alerte
 
-* **Captures périmées :** cible les fichiers présents dans `captures/` dont la date de modification (`mtime`) est antérieure à `jours_retention` (`30` jours par défaut).
-* **Images d'annonces retirées :** identifie dans `locale.sqlite3` (`images_telechargees` jointe à `photos` et `annonces`) les fichiers locaux rattachés à des annonces dont le statut correspond à une annonce retirée, supprimée, inactive ou archivée.
-* **Sécurité (`dry-run` par défaut) :** aucune suppression effective n'est réalisée sans l'option `--appliquer-purge` ; par défaut, le script retourne un bilan prévisionnel (`mode: "dry-run"`).
+`scripts/run_asi_quotidien.sh` enchaîne : collecte, contrôle de la collecte, sauvegarde,
+purge, rotation des journaux. Chaque étape est journalisée dans `logs/vigie-quotidien.log` ;
+une étape en échec déclenche une alerte **et la suite continue**. Le code de sortie vaut 1
+s'il y a eu au moins une alerte.
 
----
+- **Collecte** : `VIGIE_COMMANDE`, par défaut la mission 2 (`scrapy crawl annonces`). Quand la
+  mission 6 existera, mettre sa commande unique dans cette variable.
+- **Alerte en cas d'échec de la collecte** : la commande peut réussir sans tout voir ; le
+  contrôle relit donc la table `collectes` (mission 2) et alerte si la collecte du jour
+  manque ou est incomplète. L'alerte est écrite dans `logs/alertes.log` et sur la sortie
+  d'erreur (que cron envoie par courriel s'il est configuré pour), et envoyée à
+  `ALERTE_WEBHOOK_URL` si cette variable existe.
+- **Rotation** : `logrotate` sans droits root, avec un état propre au projet. Le modèle
+  `config/logrotate-vigie-asi` est complété au lancement avec le vrai dossier : quotidienne,
+  14 archives compressées.
 
-## 4. Sauvegarde quotidienne, rotation des logs, alerte d'échec et planification
+Mise en place de la planification (tous les jours à 2 h 30), depuis la racine du projet :
 
-* **Sauvegarde quotidienne (`sauvegarder_base` dans `scripts/run_asi_quotidien.sh`) :**
-  * Copie horodatée de `locale.sqlite3` vers `sauvegardes/locale_<AAAAMMJJ_HHMMSS>.sqlite3` à chaque passage quotidien.
-* **Alerte en cas d'échec (`trap ... ERR` dans `scripts/run_asi_quotidien.sh`) :**
-  * Active `set -euo pipefail` et intercepte toute erreur (`ERR`) pour enregistrer un message horodaté dans `logs/alertes.log` (sur `stderr` et fichier) et envoyer une notification JSON si `ALERTE_WEBHOOK_URL` est défini.
-* **Rotation des journaux (`config/logrotate-vigie-asi`) :**
-  * Rotation quotidienne (`daily`), conservation de `14` archives (`rotate 14`), compression (`compress` / `delaycompress`), tolérance à l'absence de fichier (`missingok`), ignorer les fichiers vides (`notifempty`) et troncature sur place (`copytruncate`) pour `logs/*.log`.
-* **Planification quotidienne à 02h30 (`cron`) :**
-  * Entrée planifiée : `30 2 * * * cd /home/bechard/tp/TP_Vigie_Wouri && ./scripts/run_asi_quotidien.sh`.
+    ( crontab -l 2>/dev/null; echo "30 2 * * * $PWD/scripts/run_asi_quotidien.sh" ) | crontab -
+    crontab -l              # vérifier
+    crontab -e              # retirer la ligne après la soutenance
+
+Le test `test_script_alerte_quand_la_collecte_echoue` lance le vrai script avec une
+collecte qui échoue : il vérifie les deux alertes, la sauvegarde faite malgré tout, le
+journal et le code de sortie.
+
+## Fichiers
+
+| Fichier | Rôle |
+|---|---|
+| `vigie/asi.py` | Mesures, miniatures, purge, sauvegarde, contrôle |
+| `scripts/run_asi_quotidien.sh` | Exécution quotidienne avec alertes |
+| `config/logrotate-vigie-asi` | Modèle de rotation des journaux |
+| `tests/test_asi.py` | 8 tests, dont le script réel |

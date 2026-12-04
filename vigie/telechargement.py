@@ -1,4 +1,8 @@
-"""Téléchargement asynchrone d'images via Collecteur, empreintes et EXIF."""
+"""Mission 4 : téléchargement asynchrone d'images via le Collecteur, empreintes et EXIF.
+
+Les fichiers portent un nom tiré de leur adresse : le même d'une exécution à l'autre,
+ce qui permet de répondre à un 304 avec le fichier déjà présent.
+"""
 
 from __future__ import annotations
 
@@ -14,7 +18,8 @@ from PIL import ExifTags, Image
 
 from . import base
 from .collecte import Collecteur
-from .config import Config
+from .config import RACINE, Config
+from .erreurs import ErreurCollecte
 
 journal = logging.getLogger("vigie.telechargement")
 
@@ -101,7 +106,7 @@ def calculer_dhash(chemin_image: Path, taille_hash: int = 8) -> str | None:
             gris = img.convert("L").resize(
                 (taille_hash + 1, taille_hash), Image.Resampling.LANCZOS
             )
-            pixels = list(gris.getdata())
+            pixels = list(gris.get_flattened_data() if hasattr(gris, "get_flattened_data") else gris.getdata())
             largeur = taille_hash + 1
             bits = 0
             for y in range(taille_hash):
@@ -122,12 +127,37 @@ def calculer_sha256(chemin_image: Path) -> str:
     return h.hexdigest()
 
 
-def _etag_precedent(connexion, url: str) -> str | None:
+def _precedent(connexion, url: str) -> dict | None:
+    """Dernier téléchargement réussi de cette adresse, si son fichier existe encore."""
     ligne = connexion.execute(
-        "SELECT etag FROM images_telechargees WHERE url = ? AND etag IS NOT NULL",
-        (url,),
-    ).fetchone()
-    return ligne[0] if ligne else None
+        "SELECT * FROM images_telechargees WHERE url = ? AND fichier_local IS NOT NULL", (url,)).fetchone()
+    if ligne is None:
+        return None
+    colonnes = [c[1] for c in connexion.execute("PRAGMA table_info(images_telechargees)")]
+    precedent = dict(zip(colonnes, ligne))
+    return precedent if (RACINE / precedent["fichier_local"]).is_file() else None
+
+
+def _relatif(chemin: Path) -> str:
+    try:
+        return str(chemin.resolve().relative_to(RACINE))
+    except ValueError:
+        return str(chemin)
+
+
+def _echec(url: str, statut: str, type_mime=None, etag=None, octets=0) -> dict:
+    return {"url": url, "fichier_local": None, "etag": etag, "type_mime": type_mime, "octets": octets,
+            "largeur": None, "hauteur": None, "sha256": None, "phash": None, "exif_appareil": None,
+            "exif_date": None, "exif_gps": None, "statut_validation": statut,
+            "date_telechargement": base.maintenant()}
+
+
+def nom_stable(url: str) -> str:
+    """Le même nom pour la même adresse, d'une exécution à l'autre."""
+    extension = Path(url.split("?", 1)[0]).suffix.lower()
+    if extension not in {".jpg", ".jpeg", ".png", ".webp", ".gif"}:
+        extension = ".jpg"
+    return hashlib.sha256(url.encode("utf-8")).hexdigest()[:20] + extension
 
 
 async def telecharger_image(
@@ -138,184 +168,70 @@ async def telecharger_image(
     nom_fichier: str,
     *,
     taille_max: int = TAILLE_MAX_OCTETS,
+    largeur_max: int | None = None,
 ) -> dict:
-    """Télécharge une image en streaming via Collecteur, vérifie type/taille et calcule empreintes + EXIF."""
-    dossier_cible.mkdir(parents=True, exist_ok=True)
-    chemin_final = dossier_cible / nom_fichier
-    etag_actuel = _etag_precedent(connexion, url)
-    en_tetes = {"If-None-Match": etag_actuel} if etag_actuel else {}
+    """Télécharge une image par blocs via le Collecteur, vérifie type, taille et largeur,
+    puis calcule empreintes et EXIF. Une image inchangée (304) n'est pas retéléchargée."""
+    precedent = _precedent(connexion, url)
+    chemin_final = RACINE / precedent["fichier_local"] if precedent else dossier_cible / nom_fichier
+    en_tetes = {"If-None-Match": precedent["etag"]} if precedent and precedent["etag"] else {}
 
     async with vigie.flux("GET", url, headers=en_tetes) as reponse:
-        if reponse.status_code == 304:
-            donnees = {
-                "url": url,
-                "fichier_local": str(chemin_final) if chemin_final.exists() else None,
-                "etag": reponse.headers.get("etag") or etag_actuel,
-                "type_mime": reponse.headers.get("content-type"),
-                "octets": 0,
-                "largeur": None,
-                "hauteur": None,
-                "sha256": calculer_sha256(chemin_final) if chemin_final.exists() else None,
-                "phash": calculer_dhash(chemin_final) if chemin_final.exists() else None,
-                "exif_appareil": None,
-                "exif_date": None,
-                "exif_gps": None,
-                "statut_validation": "non_modifie",
-                "date_telechargement": base.maintenant(),
-            }
-            if chemin_final.exists():
-                donnees.update(extraire_exif(chemin_final))
+        if reponse.status_code == 304 and precedent:
+            # Rien n'a changé : on garde tout ce qui est connu, seule la date change.
+            donnees = {**precedent, "etag": reponse.headers.get("etag") or precedent["etag"],
+                       "statut_validation": "non_modifie", "date_telechargement": base.maintenant()}
             base.noter_image_telechargee(connexion, donnees)
             return donnees
 
-        if reponse.status_code >= 400:
-            donnees = {
-                "url": url,
-                "fichier_local": None,
-                "etag": etag_actuel,
-                "type_mime": reponse.headers.get("content-type"),
-                "octets": 0,
-                "largeur": None,
-                "hauteur": None,
-                "sha256": None,
-                "phash": None,
-                "exif_appareil": None,
-                "exif_date": None,
-                "exif_gps": None,
-                "statut_validation": f"http_{reponse.status_code}",
-                "date_telechargement": base.maintenant(),
-            }
-            base.noter_image_telechargee(connexion, donnees)
-            return donnees
-
+        etag = reponse.headers.get("etag")
         type_mime = (reponse.headers.get("content-type") or "").split(";", 1)[0].strip().lower()
-        if not type_mime.startswith("image/"):
-            await reponse.aread()
-            donnees = {
-                "url": url,
-                "fichier_local": None,
-                "etag": reponse.headers.get("etag"),
-                "type_mime": type_mime or None,
-                "octets": len(reponse.content),
-                "largeur": None,
-                "hauteur": None,
-                "sha256": None,
-                "phash": None,
-                "exif_appareil": None,
-                "exif_date": None,
-                "exif_gps": None,
-                "statut_validation": "rejete_type",
-                "date_telechargement": base.maintenant(),
-            }
-            base.noter_image_telechargee(connexion, donnees)
-            return donnees
+        if reponse.status_code != 200:
+            donnees = _echec(url, f"http_{reponse.status_code}", type_mime or None)
+        elif not type_mime.startswith("image/"):
+            donnees = _echec(url, "rejete_type", type_mime or None, etag)
+        elif (annonce := reponse.headers.get("content-length", "")).isdigit() and int(annonce) > taille_max:
+            # Refusé sur la taille annoncée, avant de lire le corps.
+            donnees = _echec(url, "rejete_taille", type_mime, etag, int(annonce))
+        else:
+            donnees = await _ecrire(reponse, url, chemin_final, type_mime, etag, taille_max, largeur_max)
+    base.noter_image_telechargee(connexion, donnees)
+    return donnees
 
-        longueur_annoncee = reponse.headers.get("content-length")
-        if longueur_annoncee and longueur_annoncee.isdigit() and int(longueur_annoncee) > taille_max:
-            donnees = {
-                "url": url,
-                "fichier_local": None,
-                "etag": reponse.headers.get("etag"),
-                "type_mime": type_mime,
-                "octets": int(longueur_annoncee),
-                "largeur": None,
-                "hauteur": None,
-                "sha256": None,
-                "phash": None,
-                "exif_appareil": None,
-                "exif_date": None,
-                "exif_gps": None,
-                "statut_validation": "rejete_taille",
-                "date_telechargement": base.maintenant(),
-            }
-            base.noter_image_telechargee(connexion, donnees)
-            return donnees
 
-        total_octets = 0
-        depassement = False
-        fd, tmp_name = tempfile.mkstemp(dir=str(dossier_cible), prefix=".tmp_img_")
-        chemin_tmp = Path(tmp_name)
+async def _ecrire(reponse, url, chemin_final: Path, type_mime, etag, taille_max, largeur_max) -> dict:
+    chemin_final.parent.mkdir(parents=True, exist_ok=True)
+    fd, nom_tmp = tempfile.mkstemp(dir=str(chemin_final.parent), prefix=".tmp_img_")
+    chemin_tmp = Path(nom_tmp)
+    total = 0
+    try:
+        with open(fd, "wb") as fichier:
+            async for bloc in reponse.aiter_bytes(chunk_size=TAILLE_BLOC):
+                total += len(bloc)
+                if total > taille_max:  # le serveur a menti sur la taille, ou ne l'a pas donnée
+                    chemin_tmp.unlink(missing_ok=True)
+                    return _echec(url, "rejete_taille", type_mime, etag, total)
+                fichier.write(bloc)
         try:
-            with open(fd, "wb") as f_tmp:
-                async for bloc in reponse.aiter_bytes(chunk_size=TAILLE_BLOC):
-                    if not bloc:
-                        continue
-                    total_octets += len(bloc)
-                    if total_octets > taille_max:
-                        depassement = True
-                        break
-                    f_tmp.write(bloc)
-
-            if depassement:
-                chemin_tmp.unlink(missing_ok=True)
-                donnees = {
-                    "url": url,
-                    "fichier_local": None,
-                    "etag": reponse.headers.get("etag"),
-                    "type_mime": type_mime,
-                    "octets": total_octets,
-                    "largeur": None,
-                    "hauteur": None,
-                    "sha256": None,
-                    "phash": None,
-                    "exif_appareil": None,
-                    "exif_date": None,
-                    "exif_gps": None,
-                    "statut_validation": "rejete_taille",
-                    "date_telechargement": base.maintenant(),
-                }
-                base.noter_image_telechargee(connexion, donnees)
-                return donnees
-
-            try:
-                with Image.open(chemin_tmp) as img:
-                    img.verify()
-                with Image.open(chemin_tmp) as img:
-                    largeur, hauteur = img.size
-            except Exception:
-                chemin_tmp.unlink(missing_ok=True)
-                donnees = {
-                    "url": url,
-                    "fichier_local": None,
-                    "etag": reponse.headers.get("etag"),
-                    "type_mime": type_mime,
-                    "octets": total_octets,
-                    "largeur": None,
-                    "hauteur": None,
-                    "sha256": None,
-                    "phash": None,
-                    "exif_appareil": None,
-                    "exif_date": None,
-                    "exif_gps": None,
-                    "statut_validation": "erreur_image",
-                    "date_telechargement": base.maintenant(),
-                }
-                base.noter_image_telechargee(connexion, donnees)
-                return donnees
-
-            chemin_tmp.replace(chemin_final)
-            exif_data = extraire_exif(chemin_final)
-            donnees = {
-                "url": url,
-                "fichier_local": str(chemin_final),
-                "etag": reponse.headers.get("etag"),
-                "type_mime": type_mime,
-                "octets": total_octets,
-                "largeur": largeur,
-                "hauteur": hauteur,
-                "sha256": calculer_sha256(chemin_final),
-                "phash": calculer_dhash(chemin_final),
-                "exif_appareil": exif_data["exif_appareil"],
-                "exif_date": exif_data["exif_date"],
-                "exif_gps": exif_data["exif_gps"],
-                "statut_validation": "ok",
-                "date_telechargement": base.maintenant(),
-            }
-            base.noter_image_telechargee(connexion, donnees)
-            return donnees
+            with Image.open(chemin_tmp) as image:
+                image.verify()
+            with Image.open(chemin_tmp) as image:
+                largeur, hauteur = image.size
         except Exception:
             chemin_tmp.unlink(missing_ok=True)
-            raise
+            return _echec(url, "erreur_image", type_mime, etag, total)
+        if largeur_max and largeur > largeur_max:
+            chemin_tmp.unlink(missing_ok=True)
+            return _echec(url, "rejete_largeur", type_mime, etag, total)
+        chemin_tmp.replace(chemin_final)  # jamais de fichier à moitié écrit
+    except BaseException:
+        chemin_tmp.unlink(missing_ok=True)
+        raise
+    return {"url": url, "fichier_local": _relatif(chemin_final), "etag": etag, "type_mime": type_mime,
+            "octets": total, "largeur": largeur, "hauteur": hauteur,
+            "sha256": calculer_sha256(chemin_final), "phash": calculer_dhash(chemin_final),
+            **extraire_exif(chemin_final), "statut_validation": "ok",
+            "date_telechargement": base.maintenant()}
 
 
 async def telecharger_photos_annonces(
@@ -323,30 +239,33 @@ async def telecharger_photos_annonces(
     connexion,
     urls: Iterable[str] | None = None,
     *,
-    dossier_images: Path = Path("images/annonces"),
+    dossier_images: Path | None = None,
     limite_concurrente: int = 2,
+    transport=None,
 ) -> list[dict]:
-    """Télécharge les photos des annonces en asynchrone via Collecteur."""
+    """Télécharge les photos des annonces. Une image en échec n'arrête pas les autres."""
+    dossier = dossier_images or RACINE / "images" / "annonces"
     if urls is None:
-        lignes = connexion.execute("SELECT DISTINCT url FROM photos ORDER BY url").fetchall()
-        liste_urls = [r[0] for r in lignes]
+        liste_urls = [r[0] for r in connexion.execute("SELECT DISTINCT url FROM photos ORDER BY url")]
     else:
         liste_urls = list(dict.fromkeys(urls))
-
     sem = asyncio.Semaphore(max(1, limite_concurrente))
-    resultats: list[dict] = []
 
-    async with Collecteur(config, connexion) as vigie:
-        async def _tache(idx: int, url: str) -> dict:
+    async with Collecteur(config, connexion, transport=transport) as vigie:
+        async def tache(url: str) -> dict:
             async with sem:
-                ext = Path(url.split("?", 1)[0]).suffix.lower()
-                if ext not in {".jpg", ".jpeg", ".png", ".webp"}:
-                    ext = ".jpg"
-                digest_court = hashlib.sha256(url.encode("utf-8")).hexdigest()[:12]
-                nom = f"photo_{idx:04d}_{digest_court}{ext}"
-                return await telecharger_image(vigie, connexion, url, dossier_images, nom)
+                try:
+                    return await telecharger_image(vigie, connexion, url, dossier, nom_stable(url))
+                except (ErreurCollecte, OSError) as erreur:
+                    journal.error("%s : %s", url, erreur)
+                    donnees = _echec(url, "erreur")
+                    if _precedent(connexion, url) is None:  # ne pas effacer un bon résultat ancien
+                        base.noter_image_telechargee(connexion, donnees)
+                    return donnees
 
-        taches = [_tache(i, u) for i, u in enumerate(liste_urls, start=1)]
-        resultats = await asyncio.gather(*taches)
-
+        resultats = await asyncio.gather(*(tache(u) for u in liste_urls))
+    bilan = {}
+    for r in resultats:
+        bilan[r["statut_validation"]] = bilan.get(r["statut_validation"], 0) + 1
+    journal.info("photos : %s", bilan)
     return list(resultats)

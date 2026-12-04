@@ -33,3 +33,5 @@ __pycache__/
 *.sqlite3-wal
 /locale.sqlite3
 .venv*/
+/sauvegardes/
+/rapports/
