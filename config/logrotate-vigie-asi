@@ -1,0 +1,9 @@
+/home/bechard/tp/TP_Vigie_Wouri/logs/*.log {
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}

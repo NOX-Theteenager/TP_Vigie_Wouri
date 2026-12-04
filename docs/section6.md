@@ -6,7 +6,7 @@
     python -m vigie.vision A0001 A0003      # seulement celles-ci
     python -m vigie.vision --refaire        # recommence tout
     python -m vigie.pieges                  # images portant un texte pour le modèle
-    python -m vigie.comparaison             # tableau modèle / OCR (exige reference.csv)
+    python -m vigie.comparaison             # tableau modèle / OCR sur reference.csv
 
 Les captures de la mission 3 doivent exister. Le site n'a pas besoin de tourner.
 
@@ -49,7 +49,7 @@ Les captures de la mission 3 doivent exister. Le site n'a pas besoin de tourner.
 | `pieges` | annonce | indices trouvés et texte |
 
 `prix_affiche` est le prix que voit l'acheteur : celui du bandeau s'il y en a un, sinon
-celui de la fiche. `NULL` veut dire illisible. `reference.csv` doit suivre la même règle.
+celui de la fiche. `NULL` veut dire illisible. `reference.csv` suit la même règle.
 
 ## Choix à savoir défendre
 
@@ -99,8 +99,8 @@ annonce suspecte : toutes les autres tables, dont `verifications`, restent ident
 Limite : LLaVA ne parvient pas à lire ces textes, trop petits pour lui. Son insensibilité
 n'est donc pas une protection ; les quatre points ci-dessus valent pour un modèle qui les lirait.
 
-Pour la mission 5 : calculer `statut` avec le prix saisi, l'OCR et les empreintes d'images,
-jamais avec `analyses_vision`.
+La mission 5 calcule `statut` avec le prix saisi, l'OCR et les empreintes d'images, jamais
+avec `analyses_vision`. Malgré leur texte piège, A0025 et A0050 y restent suspectes.
 
 ## Mesures du 30 novembre 2026 (G02)
 
@@ -124,16 +124,21 @@ La dernière ligne suffit à justifier la règle du sujet : ce modèle ne peut p
 d'un statut. Il ne sait utilement que repérer les bandeaux.
 
 Ces taux comparent le modèle au prix saisi, remplacé par le prix du bandeau relevé à l'œil
-pour les 24 annonces concernées. Ils ne remplacent pas le tableau demandé, qui se calcule
-sur `reference.csv`, relevé par le groupe.
+pour les 24 annonces concernées. Le tableau demandé par le sujet est ci-dessous.
 
-## Reste à faire quand la mission 5 sera prête
+## Comparaison avec l'OCR, sur l'échantillon de référence
 
-1. `reference.csv` : colonnes `annonce,prix_affiche`, au moins 30 lignes, avec quelques
-   bandeaux dont le prix diffère.
-2. Table `verifications` de la mission 5. Y ajouter une colonne `duree_ms` : sans elle, le
-   temps moyen de l'OCR sera affiché « non mesuré ».
-3. `python -m vigie.comparaison`, et copier le tableau dans `resultats.md`.
+`reference.csv` : 30 annonces relevées à la main par le groupe, dont les 24 à bandeau.
+
+| Lecture | Prix correctement lus | Temps moyen par capture |
+|---|---|---|
+| Modèle `llava:latest` | 11 / 30 (36,7 %) | 8,2 s |
+| OCR Tesseract (mission 5) | 30 / 30 (100,0 %) | 0,2 s |
+
+`python -m vigie.comparaison` reprend les analyses du modèle en base, et relit les mêmes
+captures avec `lecture.lire_prix` pour chronométrer l'OCR sur la même machine. L'OCR est
+meilleur et environ quarante fois plus rapide. Le modèle comprend une image, mais il la
+réduit trop pour recopier des chiffres.
 
 ## Démonstration
 

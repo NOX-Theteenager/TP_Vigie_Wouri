@@ -44,6 +44,7 @@ def sources(config: Config) -> list[Source]:
             origines=frozenset({
                 "https://commons.wikimedia.org:443",
                 "https://upload.wikimedia.org:443",
+                "https://thumb.wikimedia.org:443",
             }),
             # Politique Wikimedia : outil/version (contact) bibliothèque/version
             user_agent=f"{OUTIL} ({config.courriel}) httpx2/{httpx2.__version__}",

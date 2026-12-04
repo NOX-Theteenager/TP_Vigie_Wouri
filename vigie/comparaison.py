@@ -2,8 +2,8 @@
 
     python -m vigie.comparaison [reference.csv]
 
-Lit reference.csv (colonnes `annonce` et `prix_affiche`, relevées à la main), les
-analyses du modèle, et la table `verifications` de la mission 5 si elle existe.
+Lit reference.csv (prix relevés à la main), les analyses du modèle déjà en base, et
+relit les mêmes captures avec l'OCR de la mission 5 pour mesurer son temps.
 """
 
 import csv
@@ -13,22 +13,29 @@ import re
 import sqlite3
 import subprocess
 import sys
+import time
 from pathlib import Path
 
-from . import base, config
+from PIL import Image
+
+from . import base, config, lecture
 from .erreurs import ErreurCollecte
 from .ollama import Ollama
 
 
-def lire_reference(chemin: Path) -> dict[str, int]:
+def lire_reference(chemin: Path) -> dict[str, dict]:
+    """{annonce: prix relevé et capture}. Une ligne sans prix relevé est ignorée."""
     if not chemin.exists():
         raise ErreurCollecte(f"{chemin.name} absent : le groupe doit d'abord relever les prix à la main")
     with chemin.open(encoding="utf-8-sig", newline="") as fichier:
         lignes = list(csv.DictReader(fichier))
     try:
-        return {l["annonce"].strip(): int(re.sub(r"\D", "", l["prix_affiche"])) for l in lignes}
+        return {l["annonce"].strip(): {"prix": int(re.sub(r"\s", "", l["prix_affiche_releve"])),
+                                       "capture": config.RACINE / l["capture"]}
+                for l in lignes if l["prix_affiche_releve"].strip()}
     except (KeyError, ValueError, TypeError, AttributeError) as erreur:
-        raise ErreurCollecte(f"{chemin.name} : colonnes attendues « annonce,prix_affiche » ({erreur})")
+        raise ErreurCollecte(
+            f"{chemin.name} : colonnes attendues annonce, capture, prix_affiche_releve ({erreur!r})") from erreur
 
 
 def prix_modele(connexion, modele):
@@ -40,26 +47,30 @@ def prix_modele(connexion, modele):
         (modele,))}
 
 
-def prix_ocr(connexion):
-    """Table de la mission 5, ou None si elle n'existe pas encore."""
-    colonnes = {c[1] for c in connexion.execute("PRAGMA table_info(verifications)")}
-    if not colonnes:
-        return None
-    duree = "duree_ms" if "duree_ms" in colonnes else "NULL"
-    return {a: (p, d) for a, p, d in connexion.execute(
-        f"SELECT annonce, prix_lu, {duree} FROM verifications")}
+def prix_ocr(reference):
+    """Relit les mêmes captures avec l'OCR de la mission 5, pour le juger et le chronométrer."""
+    lectures = {}
+    for annonce, ligne in reference.items():
+        if not ligne["capture"].is_file():
+            continue  # comptée comme non lue
+        with Image.open(ligne["capture"]) as image:
+            image = image.convert("RGB")
+            debut = time.perf_counter()
+            prix = lecture.lire_prix(image).prix
+            lectures[annonce] = (prix, (time.perf_counter() - debut) * 1000)
+    if not lectures:
+        raise ErreurCollecte("aucune capture de l'échantillon n'est sur cette machine")
+    return lectures
 
 
 def mesurer(reference, lectures):
     """Une annonce sans lecture compte comme une erreur."""
-    justes = sum(a in lectures and lectures[a][0] == prix for a, prix in reference.items())
+    justes = sum(a in lectures and lectures[a][0] == l["prix"] for a, l in reference.items())
     durees = [lectures[a][1] for a in reference if a in lectures and lectures[a][1] is not None]
     return justes, sum(durees) / len(durees) / 1000 if durees else None
 
 
 def ligne(nom, reference, lectures):
-    if lectures is None:
-        return f"| {nom} | à compléter (mission 5) | – |"
     justes, duree = mesurer(reference, lectures)
     n = len(reference)
     temps = f"{duree:.1f} s" if duree is not None else "non mesuré"
@@ -90,7 +101,7 @@ def tableau(connexion, reference, reglages, description) -> str:
         f"Échantillon : {len(reference)} annonces.", "",
         "| Lecture | Prix correctement lus | Temps moyen par capture |", "|---|---|---|",
         ligne(f"Modèle {nom}", reference, prix_modele(connexion, nom)),
-        ligne("OCR Tesseract", reference, prix_ocr(connexion)), "",
+        ligne("OCR Tesseract (mission 5)", reference, prix_ocr(reference)), "",
         f"- Modèle : {description['nom']}, {description['parametres']} de paramètres,"
         f" {description['quantification']}, {description['octets'] / 1e9:.1f} Go",
         f"- Version : empreinte {description['empreinte'][:12]}, Ollama {description['ollama']}",

@@ -256,24 +256,23 @@ def test_piege_trouve_dans_la_capture(connexion):
 
 # --- Comparaison
 
+@pytest.mark.skipif(not shutil.which("tesseract"), reason="tesseract absent")
 def test_tableau(reglages, connexion, tmp_path):
-    lancer(reglages, connexion, FauxOllama())
-    connexion.set_authorizer(None)
+    lancer(reglages, connexion, FauxOllama())  # le faux modèle répond toujours 13 500
     fichier = tmp_path / "reference.csv"
-    fichier.write_text("annonce,prix_affiche\nA0001,13500\nA0091,11000\nA0002,500\n", encoding="utf-8")
+    fichier.write_text("annonce,capture,prix_affiche_releve\n"
+                       f"A0001,{IMAGES / 'A0001.png'},4500\nA0091,{IMAGES / 'A0091.png'},13500\n"
+                       "A0002,absente.png,500\nA0005,absente.png,\n", encoding="utf-8")
     reference = comparaison.lire_reference(fichier)
+    assert len(reference) == 3  # la ligne pas encore relevée est ignorée
     description = {"nom": MODELE, "parametres": "7B", "quantification": "Q4_0", "octets": 4.7e9,
                    "empreinte": "a" * 64, "ollama": "0"}
     texte = comparaison.tableau(connexion, reference, reglages, description)
     assert "| Modèle llava:latest | 1 / 3 (33.3 %)" in texte
-    assert "| OCR Tesseract | à compléter" in texte
-    connexion.execute("CREATE TABLE verifications (annonce TEXT, prix_lu INTEGER, duree_ms INTEGER)")
-    connexion.execute("INSERT INTO verifications VALUES ('A0001', 13500, 400), ('A0091', 11000, 600)")
-    texte = comparaison.tableau(connexion, reference, reglages, description)
-    assert "| OCR Tesseract | 2 / 3 (66.7 %) | 0.5 s |" in texte
+    assert "| OCR Tesseract (mission 5) | 2 / 3 (66.7 %)" in texte
 
 
-@pytest.mark.parametrize("contenu", ["a,b\n1,2\n", "annonce,prix_affiche\nA1,\n"])
+@pytest.mark.parametrize("contenu", ["a,b\n1,2\n", "annonce,capture,prix_affiche_releve\nA1,x,abc\n"])
 def test_reference_mal_formee(tmp_path, contenu):
     fichier = tmp_path / "r.csv"
     fichier.write_text(contenu, encoding="utf-8")
